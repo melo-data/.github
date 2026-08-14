@@ -1,0 +1,48 @@
+name: Deploy to GitHub Pages
+
+# main ブランチにpushされるたびに実行されます。
+# デフォルトブランチ名が main でない場合は下の "main" を実際のブランチ名に変更してください。
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # index.html内の "__YOUTUBE_API_KEY__" と、medeta.html内の "__GEMINI_API_KEY__" を、
+      # リポジトリの Settings > Secrets and variables > Actions に登録した
+      # YOUTUBE_API_KEY / GEMINI_API_KEY シークレットの値にそれぞれ置き換えてから公開します。
+      # 生のAPIキーはこの実行時にしか存在せず、コミット履歴には一切残りません。
+      - name: Inject API keys
+        run: |
+          sed -i "s|__YOUTUBE_API_KEY__|${{ secrets.YOUTUBE_API_KEY }}|g" index.html
+          sed -i "s|__GEMINI_API_KEY__|${{ secrets.GEMINI_API_KEY }}|g" medeta.html
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
